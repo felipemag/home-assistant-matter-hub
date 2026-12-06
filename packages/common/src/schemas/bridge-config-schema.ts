@@ -310,6 +310,17 @@ const featureFlagSchema: JSONSchema7 = {
       default: false,
     },
 
+    alexaTurnOnOnColor: {
+      title: "Alexa: Turn On Light on Color Change",
+      description:
+        "Workaround for Alexa+ sending only a ColorControl command (without turning the light on) " +
+        "when setting a mood or color while the light is off. When enabled, color commands coming " +
+        "from Alexa while the light is off turn the light on with that color instead of staging " +
+        "the color until the next turn-on. Only affects commands over the Alexa fabric.",
+      type: "boolean",
+      default: false,
+    },
+
     useHaRegistrySerial: {
       title: "Use HA Registry Serial Number",
       description:

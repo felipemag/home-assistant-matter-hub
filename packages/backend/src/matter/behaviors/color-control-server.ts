@@ -7,8 +7,12 @@ import { OnOffServer } from "@matter/main/behaviors";
 import { ColorControlServer as Base } from "@matter/main/behaviors/color-control";
 import { ColorControl } from "@matter/main/clusters";
 import type { ColorInstance } from "color";
+import { BridgeDataProvider } from "../../services/bridges/bridge-data-provider.js";
+import type { HomeAssistantAction } from "../../services/home-assistant/home-assistant-actions.js";
 import { applyPatchState } from "../../utils/apply-patch-state.js";
 import { HomeAssistantEntityBehavior } from "./home-assistant-entity-behavior.js";
+import { commandFromAlexa } from "./level-control-server.js";
+import { setOptimisticOnOff } from "./on-off-server.js";
 import type { ValueGetter, ValueSetter } from "./utils/cluster-config.js";
 
 const logger = Logger.get("ColorControlServer");
@@ -418,11 +422,7 @@ export class ColorControlServerBase extends FeaturedBase {
       timestamp: Date.now(),
     });
 
-    if (this.isLightOff()) {
-      pendingColorStaging.set(homeAssistant.entityId, action.data ?? {});
-      return;
-    }
-    homeAssistant.callAction(action);
+    this.applyOrStageColorAction(action);
   }
 
   override moveToColorTemperatureLogic(targetMireds: number) {
@@ -456,11 +456,7 @@ export class ColorControlServerBase extends FeaturedBase {
       timestamp: Date.now(),
     });
 
-    if (this.isLightOff()) {
-      pendingColorStaging.set(homeAssistant.entityId, action.data ?? {});
-      return;
-    }
-    homeAssistant.callAction(action);
+    this.applyOrStageColorAction(action);
   }
 
   override moveToHueLogic(targetHue: number) {
@@ -509,11 +505,7 @@ export class ColorControlServerBase extends FeaturedBase {
       timestamp: Date.now(),
     });
 
-    if (this.isLightOff()) {
-      pendingColorStaging.set(homeAssistant.entityId, action.data ?? {});
-      return;
-    }
-    homeAssistant.callAction(action);
+    this.applyOrStageColorAction(action);
   }
 
   override moveToColor(request: ColorControl.MoveToColorRequest) {
@@ -544,11 +536,42 @@ export class ColorControlServerBase extends FeaturedBase {
       timestamp: Date.now(),
     });
 
+    this.applyOrStageColorAction(action);
+  }
+
+  private applyOrStageColorAction(action: HomeAssistantAction) {
+    const homeAssistant = this.agent.get(HomeAssistantEntityBehavior);
     if (this.isLightOff()) {
+      const { featureFlags } = this.env.get(BridgeDataProvider);
+      if (
+        featureFlags?.alexaTurnOnOnColor === true &&
+        commandFromAlexa(this.context, this.env) &&
+        action.action === "light.turn_on"
+      ) {
+        pendingColorStaging.delete(homeAssistant.entityId);
+        this.turnOnFromColor();
+        homeAssistant.callAction(action);
+        return;
+      }
       pendingColorStaging.set(homeAssistant.entityId, action.data ?? {});
       return;
     }
     homeAssistant.callAction(action);
+  }
+
+  private turnOnFromColor() {
+    if (!this.agent.has(OnOffServer)) {
+      return;
+    }
+    const onOff = this.agent.get(OnOffServer);
+    if (onOff.state.onOff) {
+      return;
+    }
+    applyPatchState(onOff.state, { onOff: true });
+    setOptimisticOnOff(
+      this.agent.get(HomeAssistantEntityBehavior).entityId,
+      true,
+    );
   }
 
   // Matter's OnOff, not HA's state: it flips with the On or Off command while

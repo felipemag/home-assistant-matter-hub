@@ -111,6 +111,15 @@ interface AllBridgeFeatureFlags {
    */
   readonly alexaPreserveBrightnessOnTurnOn: boolean;
   /**
+   * Alexa Turn On on Color Change: workaround for Alexa+ sending only a
+   * ColorControl command (without OnOff.on) when setting a mood or color on
+   * a light that is currently off. When enabled, color commands arriving over
+   * the Alexa fabric while the light is off turn the light on with the
+   * requested color/temperature instead of staging the color until the next On.
+   * Default: false (disabled).
+   */
+  readonly alexaTurnOnOnColor: boolean;
+  /**
    * Use HA Registry Serial Number: when set, fall back to the Home Assistant
    * device registry serial_number for the Matter serialNumber attribute when
    * no per-entity customSerialNumber is configured. Default off because
